@@ -74,6 +74,8 @@ where
     }))
 }
 
+pub struct Adaptor<T>(pub T);
+
 #[cfg(feature = "listenfd_1")]
 pub fn listenfd_1(mut listenfd: listenfd_1::ListenFd) -> io::Result<Vec<Listener>> {
     let mut listeners = Vec::new();
@@ -88,8 +90,6 @@ pub fn listenfd_1(mut listenfd: listenfd_1::ListenFd) -> io::Result<Vec<Listener
     }
     Ok(listeners)
 }
-
-pub struct Adaptor<T>(pub T);
 
 #[cfg(feature = "axum_0_8")]
 impl<I> axum_0_8::serve::Listener for Adaptor<I>
@@ -123,5 +123,20 @@ where
 
     fn local_addr(&self) -> io::Result<Self::Addr> {
         Err(io::ErrorKind::Unsupported.into())
+    }
+}
+
+#[cfg(feature = "tonic_0_14")]
+impl tonic_0_14::transport::server::Connected for Stream {
+    type ConnectInfo = OneOf<
+        tonic_0_14::transport::server::TcpConnectInfo,
+        tonic_0_14::transport::server::UdsConnectInfo,
+    >;
+
+    fn connect_info(&self) -> Self::ConnectInfo {
+        match self {
+            Self::Tcp(stream) => OneOf::Tcp(stream.connect_info()),
+            Self::Unix(stream) => OneOf::Unix(stream.connect_info()),
+        }
     }
 }
