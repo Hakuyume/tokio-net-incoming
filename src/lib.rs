@@ -1,7 +1,6 @@
 mod impl_one_of;
 
 use futures::{FutureExt, StreamExt, TryFutureExt};
-use std::future;
 use std::io;
 use std::path::Path;
 
@@ -31,11 +30,34 @@ impl ListenerSet {
         futures::future::try_join_all(iter.into_iter().map(|item| {
             match item {
                 OneOf::Tcp(addr) => OneOf::Tcp(tokio::net::TcpListener::bind(addr)),
-                OneOf::Unix(path) => {
-                    OneOf::Unix(future::ready(tokio::net::UnixListener::bind(path)))
-                }
+                OneOf::Unix(path) => OneOf::Unix(futures::future::lazy(|_| {
+                    tokio::net::UnixListener::bind(path)
+                })),
             }
             .map(OneOf::factor_err)
+        }))
+        .map_ok(move |listeners| self.0.extend(listeners))
+    }
+
+    pub fn bind_tcp<I>(&mut self, iter: I) -> impl Future<Output = io::Result<()>> + Unpin
+    where
+        I: IntoIterator,
+        I::Item: tokio::net::ToSocketAddrs,
+    {
+        futures::future::try_join_all(
+            iter.into_iter()
+                .map(|addr| tokio::net::TcpListener::bind(addr).map_ok(OneOf::Tcp)),
+        )
+        .map_ok(move |listeners| self.0.extend(listeners))
+    }
+
+    pub fn bind_unix<I>(&mut self, iter: I) -> impl Future<Output = io::Result<()>> + Unpin
+    where
+        I: IntoIterator,
+        I::Item: AsRef<Path>,
+    {
+        futures::future::try_join_all(iter.into_iter().map(|path| {
+            futures::future::lazy(|_| tokio::net::UnixListener::bind(path)).map_ok(OneOf::Unix)
         }))
         .map_ok(move |listeners| self.0.extend(listeners))
     }
