@@ -5,7 +5,7 @@ use std::io;
 use std::path::Path;
 
 #[derive(Clone, Copy, Debug)]
-#[pin_project::pin_project(project = OneOfProject)]
+#[pin_project::pin_project(project = OneOfProj)]
 pub enum OneOf<Tcp, Unix> {
     Tcp(#[pin] Tcp),
     Unix(#[pin] Unix),

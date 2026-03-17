@@ -1,4 +1,4 @@
-use super::{OneOf, OneOfProject};
+use super::{OneOf, OneOfProj};
 use std::io;
 use std::pin::Pin;
 use std::task::{Context, Poll};
@@ -22,8 +22,8 @@ where
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         let this = self.project();
         match this {
-            OneOfProject::Tcp(future) => future.poll(cx).map(OneOf::Tcp),
-            OneOfProject::Unix(future) => future.poll(cx).map(OneOf::Unix),
+            OneOfProj::Tcp(future) => future.poll(cx).map(OneOf::Tcp),
+            OneOfProj::Unix(future) => future.poll(cx).map(OneOf::Unix),
         }
     }
 }
@@ -38,8 +38,8 @@ where
     fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
         let this = self.project();
         match this {
-            OneOfProject::Tcp(stream) => stream.poll_next(cx).map(|item| item.map(OneOf::Tcp)),
-            OneOfProject::Unix(stream) => stream.poll_next(cx).map(|item| item.map(OneOf::Unix)),
+            OneOfProj::Tcp(stream) => stream.poll_next(cx).map(|item| item.map(OneOf::Tcp)),
+            OneOfProj::Unix(stream) => stream.poll_next(cx).map(|item| item.map(OneOf::Unix)),
         }
     }
 }
@@ -56,8 +56,8 @@ where
     ) -> Poll<io::Result<()>> {
         let this = self.project();
         match this {
-            OneOfProject::Tcp(stream) => stream.poll_read(cx, buf),
-            OneOfProject::Unix(stream) => stream.poll_read(cx, buf),
+            OneOfProj::Tcp(stream) => stream.poll_read(cx, buf),
+            OneOfProj::Unix(stream) => stream.poll_read(cx, buf),
         }
     }
 }
@@ -74,24 +74,24 @@ where
     ) -> Poll<io::Result<usize>> {
         let this = self.project();
         match this {
-            OneOfProject::Tcp(stream) => stream.poll_write(cx, buf),
-            OneOfProject::Unix(stream) => stream.poll_write(cx, buf),
+            OneOfProj::Tcp(stream) => stream.poll_write(cx, buf),
+            OneOfProj::Unix(stream) => stream.poll_write(cx, buf),
         }
     }
 
     fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         let this = self.project();
         match this {
-            OneOfProject::Tcp(stream) => stream.poll_flush(cx),
-            OneOfProject::Unix(stream) => stream.poll_flush(cx),
+            OneOfProj::Tcp(stream) => stream.poll_flush(cx),
+            OneOfProj::Unix(stream) => stream.poll_flush(cx),
         }
     }
 
     fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         let this = self.project();
         match this {
-            OneOfProject::Tcp(stream) => stream.poll_shutdown(cx),
-            OneOfProject::Unix(stream) => stream.poll_shutdown(cx),
+            OneOfProj::Tcp(stream) => stream.poll_shutdown(cx),
+            OneOfProj::Unix(stream) => stream.poll_shutdown(cx),
         }
     }
 
@@ -102,8 +102,8 @@ where
     ) -> Poll<io::Result<usize>> {
         let this = self.project();
         match this {
-            OneOfProject::Tcp(stream) => stream.poll_write_vectored(cx, bufs),
-            OneOfProject::Unix(stream) => stream.poll_write_vectored(cx, bufs),
+            OneOfProj::Tcp(stream) => stream.poll_write_vectored(cx, bufs),
+            OneOfProj::Unix(stream) => stream.poll_write_vectored(cx, bufs),
         }
     }
 
