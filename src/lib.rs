@@ -13,6 +13,16 @@ pub enum OneOf<Tcp, Unix> {
 
 pub type Listener = OneOf<tokio::net::TcpListener, tokio::net::UnixListener>;
 pub type Stream = OneOf<tokio::net::TcpStream, tokio::net::UnixStream>;
+pub type SocketAddr = OneOf<std::net::SocketAddr, tokio::net::unix::SocketAddr>;
+
+impl Listener {
+    pub fn local_addr(&self) -> io::Result<SocketAddr> {
+        match self {
+            Self::Tcp(listener) => listener.local_addr().map(OneOf::Tcp),
+            Self::Unix(listener) => listener.local_addr().map(OneOf::Unix),
+        }
+    }
+}
 
 #[derive(Default)]
 pub struct ListenerSet(Vec<Listener>);
@@ -102,14 +112,8 @@ impl ListenerSet {
 
 #[cfg(feature = "axum_0_8")]
 impl axum_0_8::serve::Listener for ListenerSet {
-    type Io = OneOf<
-        <tokio::net::TcpListener as axum_0_8::serve::Listener>::Io,
-        <tokio::net::UnixListener as axum_0_8::serve::Listener>::Io,
-    >;
-    type Addr = OneOf<
-        <tokio::net::TcpListener as axum_0_8::serve::Listener>::Addr,
-        <tokio::net::UnixListener as axum_0_8::serve::Listener>::Addr,
-    >;
+    type Io = Stream;
+    type Addr = SocketAddr;
 
     fn accept(&mut self) -> impl Future<Output = (Self::Io, Self::Addr)> + Send {
         futures::future::select_all(self.0.iter_mut().map(|listener| {
