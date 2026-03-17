@@ -4,11 +4,13 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+axum_0_8 = { version = "0.8.8", package = "axum", optional = true }
 futures = "0.3.32"
-listenfd_1 = { package = "listenfd", version = "1.0.2", optional = true }
+listenfd_1 = { version = "1.0.2", package = "listenfd", optional = true }
 pin-project = "1.1.11"
 tokio = { version = "1.50.0", features = ["net"] }
 tokio-stream = { version = "0.1.18", features = ["net"] }
 
 [features]
+axum_0_8 = ["dep:axum_0_8"]
 listenfd_1 = ["dep:listenfd_1"]

@@ -67,4 +67,43 @@ impl ListenerSet {
         }))
         .map(OneOf::factor_err)
     }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &Listener> {
+        self.0.iter()
+    }
+}
+
+#[cfg(feature = "axum_0_8")]
+impl axum_0_8::serve::Listener for ListenerSet {
+    type Io = OneOf<
+        <tokio::net::TcpListener as axum_0_8::serve::Listener>::Io,
+        <tokio::net::UnixListener as axum_0_8::serve::Listener>::Io,
+    >;
+    type Addr = OneOf<
+        <tokio::net::TcpListener as axum_0_8::serve::Listener>::Addr,
+        <tokio::net::UnixListener as axum_0_8::serve::Listener>::Addr,
+    >;
+
+    fn accept(&mut self) -> impl Future<Output = (Self::Io, Self::Addr)> + Send {
+        futures::future::select_all(self.0.iter_mut().map(|listener| {
+            match listener {
+                OneOf::Tcp(listener) => OneOf::Tcp(listener.accept()),
+                OneOf::Unix(listener) => OneOf::Unix(listener.accept()),
+            }
+            .map(|output| match output {
+                OneOf::Tcp((io, addr)) => (OneOf::Tcp(io), OneOf::Tcp(addr)),
+                OneOf::Unix((io, addr)) => (OneOf::Unix(io), OneOf::Unix(addr)),
+            })
+            .boxed()
+        }))
+        .map(|(output, _, _)| output)
+    }
+
+    fn local_addr(&self) -> io::Result<Self::Addr> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
 }
