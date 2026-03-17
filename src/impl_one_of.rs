@@ -3,43 +3,38 @@ use std::io;
 use std::pin::Pin;
 use std::task::{Context, Poll};
 
-impl<Tcp, Unix, E> OneOf<Result<Tcp, E>, Result<Unix, E>> {
-    pub(crate) fn factor_err(self) -> Result<OneOf<Tcp, Unix>, E> {
-        match self {
-            Self::Tcp(value) => value.map(OneOf::Tcp),
-            Self::Unix(value) => value.map(OneOf::Unix),
-        }
-    }
-}
-
-impl<Tcp, Unix> Future for OneOf<Tcp, Unix>
+impl<Tcp, Unix, TcpOutput, UnixOutput> Future for OneOf<Tcp, Unix>
 where
-    Tcp: Future,
-    Unix: Future,
+    Tcp: Future<Output = io::Result<TcpOutput>>,
+    Unix: Future<Output = io::Result<UnixOutput>>,
 {
-    type Output = OneOf<Tcp::Output, Unix::Output>;
+    type Output = io::Result<OneOf<TcpOutput, UnixOutput>>;
 
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         let this = self.project();
         match this {
-            OneOfProj::Tcp(future) => future.poll(cx).map(OneOf::Tcp),
-            OneOfProj::Unix(future) => future.poll(cx).map(OneOf::Unix),
+            OneOfProj::Tcp(future) => future.poll(cx).map_ok(OneOf::Tcp),
+            OneOfProj::Unix(future) => future.poll(cx).map_ok(OneOf::Unix),
         }
     }
 }
 
-impl<Tcp, Unix> futures::Stream for OneOf<Tcp, Unix>
+impl<Tcp, Unix, TcpItem, UnixItem> futures::Stream for OneOf<Tcp, Unix>
 where
-    Tcp: futures::Stream,
-    Unix: futures::Stream,
+    Tcp: futures::Stream<Item = io::Result<TcpItem>>,
+    Unix: futures::Stream<Item = io::Result<UnixItem>>,
 {
-    type Item = OneOf<Tcp::Item, Unix::Item>;
+    type Item = io::Result<OneOf<TcpItem, UnixItem>>;
 
     fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
         let this = self.project();
         match this {
-            OneOfProj::Tcp(stream) => stream.poll_next(cx).map(|item| item.map(OneOf::Tcp)),
-            OneOfProj::Unix(stream) => stream.poll_next(cx).map(|item| item.map(OneOf::Unix)),
+            OneOfProj::Tcp(stream) => stream
+                .poll_next(cx)
+                .map(|item| item.map(|item| item.map(OneOf::Tcp))),
+            OneOfProj::Unix(stream) => stream
+                .poll_next(cx)
+                .map(|item| item.map(|item| item.map(OneOf::Unix))),
         }
     }
 }
