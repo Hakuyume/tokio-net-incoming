@@ -4,6 +4,7 @@ use futures::{FutureExt, StreamExt, TryFutureExt};
 use std::io;
 use std::path::Path;
 
+#[derive(Clone, Copy, Debug)]
 #[pin_project::pin_project(project = OneOfProject)]
 pub enum OneOf<Tcp, Unix> {
     Tcp(#[pin] Tcp),
